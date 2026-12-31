@@ -64,6 +64,38 @@ const SHARE_MENU_SELECTORS = {
 let lastClickedShareButton = null;
 let lastClickTime = 0;
 
+// Track the last pressed element on X. X opens menus on press, before "click" fires.
+let lastPressedElement = null;
+
+function trackPress(event) {
+  lastPressedElement = event.target;
+}
+
+/**
+ * Find the X post whose button opened the menu. Never guesses by distance: X mounts
+ * menus unpositioned, so that would pick a neighbouring post and copy its link.
+ * @returns {HTMLElement|null}
+ */
+function findPressedTweet() {
+  if (!lastPressedElement || !lastPressedElement.closest) {
+    return null;
+  }
+
+  const config = SHARE_MENU_SELECTORS.twitter;
+  const post = lastPressedElement.closest(config.postContainer.join(', '));
+  if (post) {
+    return post;
+  }
+
+  // The photo viewer has its own share button outside any post: use the open post
+  const openId = (window.location.pathname.match(/\/status\/(\d+)/) || [])[1];
+  if (openId && lastPressedElement.closest(config.trigger.join(', '))) {
+    const link = document.querySelector(`article a[href*="/status/${openId}"]`);
+    return link ? link.closest('article') : null;
+  }
+  return null;
+}
+
 // Track the last right-clicked tweet photo (for the image context menu)
 let lastContextImage = null;
 let lastContextTime = 0;
@@ -113,6 +145,11 @@ function observeShareMenus(platform, callback) {
   const config = SHARE_MENU_SELECTORS[platform];
   const processedMenus = new WeakSet();
   
+  if (platform === 'twitter') {
+    // click and keydown cover keyboard and assistive technology
+    ['pointerdown', 'keydown', 'click'].forEach(type => document.addEventListener(type, trackPress, true));
+  }
+
   // Set up click tracking for share buttons
   document.addEventListener('click', (event) => {
     const target = event.target;
@@ -232,6 +269,14 @@ function findAssociatedPost(menuElement, platform) {
   if (!platform || !SHARE_MENU_SELECTORS[platform]) {
     window.Logger.warn(`[share-menu-detector] Invalid platform: ${platform}`);
     return null;
+  }
+
+  if (platform === 'twitter') {
+    const post = findPressedTweet();
+    if (!post) {
+      window.Logger.warn('[share-menu-detector] Menu was not opened from a post');
+    }
+    return post;
   }
 
   const config = SHARE_MENU_SELECTORS[platform];
