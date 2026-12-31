@@ -132,6 +132,7 @@ async function initializeShareMenuIntegration(config) {
           if (copyImageItem && window.ShareMenuInjector.injectMenuItem(copyImageItem, menuElement, platform)) {
             if (copyLinkItem) {
               copyImageItem.parentNode.insertBefore(copyLinkItem, copyImageItem.nextSibling);
+              window.ShareMenuInjector.matchTwitterMenuItem(copyLinkItem, menuElement);
             }
           }
           return;

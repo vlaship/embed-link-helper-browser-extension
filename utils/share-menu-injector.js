@@ -201,13 +201,16 @@ function injectMenuItem(menuItem, menuContainer, platform) {
     if (platform === 'twitter') {
       // For Twitter, insert after "Copy link" button
       const copyLinkButton = findCopyLinkButton(injectionPoint, platform);
-      if (copyLinkButton && copyLinkButton.nextSibling) {
-        injectionPoint.insertBefore(menuItem, copyLinkButton.nextSibling);
-      } else {
+      const firstItem = injectionPoint.querySelector('[role="menuitem"]');
+      if (copyLinkButton) {
+        getMenuRow(copyLinkButton, injectionPoint).after(menuItem);
+      } else if (firstItem) {
         // Fallback: insert at the beginning if Copy link not found
+        getMenuRow(firstItem, injectionPoint).before(menuItem);
+      } else {
         injectionPoint.insertBefore(menuItem, injectionPoint.firstChild);
       }
-      matchTwitterTextColor(menuItem, injectionPoint);
+      matchTwitterMenuItem(menuItem, injectionPoint);
     } else if (platform === 'instagram') {
       // For Instagram, insert after "Copy link" button
       const copyLinkButton = findCopyLinkButton(injectionPoint, platform);
@@ -238,6 +241,60 @@ function injectMenuItem(menuItem, menuContainer, platform) {
   } catch (error) {
     console.error('[share-menu-injector] Error injecting menu item:', error);
     return false;
+  }
+}
+
+/**
+ * Get the element that represents a menu item among its siblings. X wraps each
+ * item in its own element, so climb until the parent holds several items.
+ * @param {HTMLElement} item - A native menu item
+ * @param {HTMLElement} container - Container holding the menu items
+ * @returns {HTMLElement} The item itself or its wrapper
+ */
+function getMenuRow(item, container) {
+  if (container.querySelectorAll('[role="menuitem"]').length < 2) {
+    return item;
+  }
+  let row = item;
+  while (row.parentElement !== container &&
+         row.parentElement.querySelectorAll('[role="menuitem"]').length < 2) {
+    row = row.parentElement;
+  }
+  return row;
+}
+
+/**
+ * Give the injected item the look of a native X menu item: rebuild it as a copy
+ * of the native row with our label. Keeps the built-in look if that fails.
+ * @param {HTMLElement} menuItem - The injected menu item
+ * @param {HTMLElement} container - Container holding native menu items
+ */
+function matchTwitterMenuItem(menuItem, container) {
+  matchTwitterTextColor(menuItem, container);
+  try {
+    const native = findCopyLinkButton(container, 'twitter') ||
+      Array.from(container.querySelectorAll('[role="menuitem"]'))
+        .find(el => !el.classList.contains('embed-link-menu-item'));
+    if (!native || native.classList.contains('embed-link-menu-item')) {
+      return;
+    }
+
+    const label = menuItem.textContent.trim();
+    const clone = native.cloneNode(true);
+    const walker = document.createTreeWalker(clone, NodeFilter.SHOW_TEXT);
+    let textNode = walker.nextNode();
+    while (textNode && !textNode.nodeValue.trim()) {
+      textNode = walker.nextNode();
+    }
+    if (!textNode) {
+      return;
+    }
+    textNode.nodeValue = label;
+
+    menuItem.replaceChildren(...clone.childNodes);
+    menuItem.className = `${native.className} embed-link-menu-item`.trim();
+  } catch (error) {
+    window.Logger.warn('[share-menu-injector] Could not match X menu item', error);
   }
 }
 
@@ -493,6 +550,7 @@ if (typeof module !== 'undefined' && module.exports) {
     injectMenuItem,
     findMenuInjectionPoint,
     findCopyLinkButton,
+    matchTwitterMenuItem,
     applyPlatformStyling
   };
 }
@@ -504,6 +562,7 @@ if (typeof window !== 'undefined') {
     injectMenuItem,
     findMenuInjectionPoint,
     findCopyLinkButton,
+    matchTwitterMenuItem,
     applyPlatformStyling
   };
 }
