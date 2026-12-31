@@ -38,6 +38,37 @@ describe('post detection', () => {
     expect(found && found.id).toBe('p2');
   });
 
+  describe('X opens the menu on press, before "click", and mounts it unpositioned', () => {
+    let observer;
+    beforeEach(() => { observer = Detector.observeShareMenus('twitter', jest.fn()); });
+    afterEach(() => observer.disconnect());
+    const press = (selector) => document.querySelector(selector)
+      .dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    const found = () => Detector.findAssociatedPost(document.querySelector('[role="menu"]'), 'twitter');
+
+    test('uses the pressed post, not the previously clicked one', () => {
+      document.body.innerHTML = post(1) + post(2) + menuHtml('Copy link');
+      press('#p1 svg');
+      document.querySelector('#p1 svg').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      press('#p2 svg');
+      expect(found().id).toBe('p2');
+    });
+
+    test('does not guess a post for menus opened outside posts', () => {
+      document.body.innerHTML = post(1) + '<button id="account">me</button>' + menuHtml('Log out');
+      press('#account');
+      expect(found()).toBeNull();
+    });
+
+    test('photo viewer: the share button outside posts means the open post', () => {
+      window.history.pushState({}, '', '/user2/status/2/photo/1');
+      document.body.innerHTML = post(1) + post(2) +
+        '<div role="dialog"><button id="viewer" aria-label="Share"></button></div>' + menuHtml('Copy link');
+      press('#viewer');
+      expect(found().id).toBe('p2');
+    });
+  });
+
   test('tracks right-clicked photos', () => {
     document.body.innerHTML = post(1, '<a href="/user1/status/1/photo/1"><img src="https://pbs.twimg.com/media/A"></a>');
     const img = document.querySelector('img');
