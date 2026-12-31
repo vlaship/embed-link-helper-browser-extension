@@ -29,13 +29,32 @@ function extractTweetUrl(tweetElement) {
       }
     }
 
-    // Strategy 2: Look for any link matching the status URL pattern
+    // Strategy 2: Look for links matching the status URL pattern
     // Pattern: /username/status/1234567890
-    const links = tweetElement.querySelectorAll('a[href*="/status/"]');
-    for (const link of links) {
-      if (link.href && validateTwitterUrl(link.href)) {
-        return link.href;
+    const links = Array.from(tweetElement.querySelectorAll('a[href*="/status/"]'))
+      .filter(link => link.href && validateTwitterUrl(link.href));
+    const permalinks = links.filter(link => /\/status\/\d+\/?$/.test(new URL(link.href).pathname));
+
+    // On a post page the open post's timestamp comes after its media and any quoted
+    // post, so match by the ID in the address bar. Only the first article linking to
+    // that ID is the open post; later ones are replies that quote it.
+    const openId = (window.location.pathname.match(/\/status\/(\d+)/) || [])[1];
+    const openLink = openId && permalinks.find(link =>
+      new URL(link.href).pathname.replace(/\/$/, '').endsWith(`/status/${openId}`)
+    );
+    if (openLink) {
+      const firstLink = Array.from(document.querySelectorAll(`article a[href*="/status/${openId}"]`))[0];
+      if (firstLink && tweetElement.contains(firstLink)) {
+        return openLink.href;
       }
+    }
+
+    if (permalinks.length > 0) {
+      return permalinks[0].href;
+    }
+    if (links.length > 0) {
+      // Only sub-page links such as /status/ID/photo/1: cut them down to the post URL
+      return links[0].href.replace(/(\/status\/\d+).*$/, '$1');
     }
 
     // Strategy 3: Check for retweet - look for the original tweet's URL

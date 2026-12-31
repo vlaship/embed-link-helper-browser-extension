@@ -17,7 +17,8 @@ const SHARE_MENU_SELECTORS = {
     // Share button that triggers the menu
     trigger: [
       'button[data-testid="share"]',
-      'div[data-testid="share"]'
+      'div[data-testid="share"]',
+      'button[aria-label="Share"]'
     ],
     // Menu items within the share menu
     menuItems: [
@@ -28,7 +29,8 @@ const SHARE_MENU_SELECTORS = {
     postContainer: [
       'article[data-testid="tweet"]',
       'div[data-testid="cellInnerDiv"] article',
-      'article[role="article"]'
+      'article[role="article"]',
+      'article'
     ]
   },
   instagram: {
@@ -69,7 +71,7 @@ let lastContextTime = 0;
 if (typeof document !== 'undefined') {
   document.addEventListener('contextmenu', (event) => {
     const target = event.target;
-    const photo = target && target.closest ? target.closest('[data-testid="tweetPhoto"]') : null;
+    const photo = target && target.closest ? target.closest('[data-testid="tweetPhoto"], article a[href*="/photo/"]') : null;
     const img = photo ? photo.querySelector('img') : null;
     if (img && img.src) {
       lastContextImage = img;
